@@ -8,6 +8,55 @@ const FIRST_PHOTOS = [118, 109, 104, 93, 67, 50, 25, 24, 10, 5, 47, 12]
 const EXCLUDED_PHOTOS = new Set([16, 20, 30, 31, 35, 38, 42, 46, 54, 78])
 const TOTAL_CARDS = 48
 
+interface GalleryVideoItem {
+  id: number
+  src: string
+  poster: string
+  duration: string
+  orientation: 'landscape' | 'portrait'
+  titleKey: string
+  tagKey: string
+}
+
+const GALLERY_VIDEOS: GalleryVideoItem[] = [
+  {
+    id: 2,
+    src: '/galeri-video/video-2.mp4',
+    poster: '/galeri-video/poster-2.jpg',
+    duration: '0:10',
+    orientation: 'landscape',
+    titleKey: 'gallery2.video2.title',
+    tagKey: 'gallery2.video2.tag',
+  },
+  {
+    id: 4,
+    src: '/galeri-video/video-4.mp4',
+    poster: '/galeri-video/poster-4.jpg',
+    duration: '0:25',
+    orientation: 'portrait',
+    titleKey: 'gallery2.video4.title',
+    tagKey: 'gallery2.video4.tag',
+  },
+  {
+    id: 1,
+    src: '/galeri-video/video-1.mp4',
+    poster: '/galeri-video/poster-1.jpg',
+    duration: '0:10',
+    orientation: 'portrait',
+    titleKey: 'gallery2.video1.title',
+    tagKey: 'gallery2.video1.tag',
+  },
+  {
+    id: 3,
+    src: '/galeri-video/video-3.mp4',
+    poster: '/galeri-video/poster-3.jpg',
+    duration: '0:10',
+    orientation: 'portrait',
+    titleKey: 'gallery2.video3.title',
+    tagKey: 'gallery2.video3.tag',
+  },
+]
+
 const PROJECT_DESCRIPTIONS = [
   'Kadıköy Modern Salon ve Mutfak Renovasyonu',
   'Beşiktaş Lüks Villa İçi Anahtar Teslim Tadilat',
@@ -125,6 +174,7 @@ function GalleryCard({ photos, cardIndex, photoIndex, onOpen }: GalleryCardProps
 export default function ProjectGallery() {
   const { t } = useLanguage()
   const [lightbox, setLightbox] = useState<LightboxState | null>(null)
+  const [activeVideoIndex, setActiveVideoIndex] = useState<number | null>(null)
   const [touchStartX, setTouchStartX] = useState<number | null>(null)
   const [isHovered, setIsHovered] = useState(false)
 
@@ -167,7 +217,7 @@ export default function ProjectGallery() {
   // Occasional sliding transition:
   // Instead of all cards changing at once, only ONE card slides at a time every 6 seconds.
   useEffect(() => {
-    if (lightbox !== null || isHovered) return
+    if (lightbox !== null || activeVideoIndex !== null || isHovered) return
 
     const timer = setInterval(() => {
       setCardIndices((prev) => {
@@ -180,7 +230,7 @@ export default function ProjectGallery() {
     }, 6000)
 
     return () => clearInterval(timer)
-  }, [lightbox, isHovered, cardBuckets])
+  }, [lightbox, activeVideoIndex, isHovered, cardBuckets])
 
   const activePhotos = lightbox ? cardBuckets[lightbox.cardIndex] : []
 
@@ -223,16 +273,35 @@ export default function ProjectGallery() {
 
   const handleClose = useCallback(() => {
     setLightbox(null)
+    setActiveVideoIndex(null)
   }, [])
 
-  // Keyboard navigation
+  const handleNextVideo = useCallback(() => {
+    setActiveVideoIndex((prev) =>
+      prev === null ? null : (prev + 1) % GALLERY_VIDEOS.length
+    )
+  }, [])
+
+  const handlePrevVideo = useCallback(() => {
+    setActiveVideoIndex((prev) =>
+      prev === null ? null : (prev - 1 + GALLERY_VIDEOS.length) % GALLERY_VIDEOS.length
+    )
+  }, [])
+
+  // Keyboard navigation for both photo and video lightboxes
   useEffect(() => {
-    if (!lightbox) return
+    if (!lightbox && activeVideoIndex === null) return
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') handleClose()
-      if (e.key === 'ArrowRight') handleNextPhoto()
-      if (e.key === 'ArrowLeft') handlePrevPhoto()
+      if (e.key === 'ArrowRight') {
+        if (activeVideoIndex !== null) handleNextVideo()
+        else handleNextPhoto()
+      }
+      if (e.key === 'ArrowLeft') {
+        if (activeVideoIndex !== null) handlePrevVideo()
+        else handlePrevPhoto()
+      }
     }
 
     window.addEventListener('keydown', handleKeyDown)
@@ -242,7 +311,15 @@ export default function ProjectGallery() {
       window.removeEventListener('keydown', handleKeyDown)
       document.body.style.overflow = 'unset'
     }
-  }, [lightbox, handleClose, handleNextPhoto, handlePrevPhoto])
+  }, [
+    lightbox,
+    activeVideoIndex,
+    handleClose,
+    handleNextPhoto,
+    handlePrevPhoto,
+    handleNextVideo,
+    handlePrevVideo,
+  ])
 
   // Touch swipe support for mobile
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -256,13 +333,20 @@ export default function ProjectGallery() {
 
     if (Math.abs(diff) > 40) {
       if (diff > 0) {
-        handleNextPhoto()
+        if (activeVideoIndex !== null) handleNextVideo()
+        else handleNextPhoto()
       } else {
-        handlePrevPhoto()
+        if (activeVideoIndex !== null) handlePrevVideo()
+        else handlePrevPhoto()
       }
     }
     setTouchStartX(null)
   }
+
+  const featuredVideo = GALLERY_VIDEOS[0]
+  const portraitVideos = GALLERY_VIDEOS.slice(1)
+  const activeVideo =
+    activeVideoIndex !== null ? GALLERY_VIDEOS[activeVideoIndex] : null
 
   return (
     <section
@@ -283,6 +367,90 @@ export default function ProjectGallery() {
           <p className="text-stone-600 text-sm sm:text-base lg:text-lg leading-relaxed max-w-2xl mx-auto font-normal">
             {t('gallery2.subtitle')}
           </p>
+        </div>
+
+        {/* Project & Craftsmanship Videos Bento Showcase */}
+        <div className="mb-14 sm:mb-16 pb-14 sm:pb-16 border-b border-stone-200/80">
+          <div className="flex items-center gap-2.5 mb-5 sm:mb-6">
+            <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+            <h3 className="font-mono text-xs sm:text-sm tracking-[0.22em] text-stone-700 font-bold uppercase">
+              {t('gallery2.videos.label')}
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+            {/* Featured Landscape Video (16:9) */}
+            <div className="lg:col-span-6">
+              <button
+                type="button"
+                onClick={() => setActiveVideoIndex(0)}
+                className="group relative w-full h-full aspect-video rounded-2xl overflow-hidden border border-stone-200/80 shadow-md hover:shadow-2xl hover:border-amber-400/60 bg-stone-950 transition-all duration-500 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 touch-manipulation active:scale-[0.99] cursor-pointer block"
+                aria-label={`${t(featuredVideo.titleKey)} - ${t('gallery2.videos.play')}`}
+              >
+                <Image
+                  src={featuredVideo.poster}
+                  alt={t(featuredVideo.titleKey)}
+                  fill
+                  className="object-cover transition-transform duration-700 group-hover:scale-105"
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                  unoptimized
+                />
+                <div className="absolute inset-0 bg-stone-950/15 group-hover:bg-stone-950/25 transition-colors duration-300" />
+
+                {/* Center Play Trigger */}
+                <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
+                  <span className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-stone-950/60 backdrop-blur-md border border-white/30 text-white flex items-center justify-center shadow-2xl group-hover:bg-amber-500 group-hover:text-stone-950 group-hover:border-amber-400 group-hover:scale-110 transition-all duration-300">
+                    <svg className="w-6 h-6 translate-x-0.5 fill-current" viewBox="0 0 24 24">
+                      <path d="M8 5.14v14l11-7-11-7z" />
+                    </svg>
+                  </span>
+                </div>
+              </button>
+            </div>
+
+            {/* 3 Portrait Videos (9:16) */}
+            <div className="lg:col-span-6 flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 sm:pb-0 sm:grid sm:grid-cols-3 sm:gap-4 lg:gap-5 sm:overflow-visible">
+              {portraitVideos.map((video, idx) => {
+                const videoIndex = idx + 1
+                return (
+                  <button
+                    key={video.id}
+                    type="button"
+                    onClick={() => setActiveVideoIndex(videoIndex)}
+                    className="group relative w-[60vw] sm:w-auto shrink-0 snap-start aspect-[9/16] lg:aspect-auto lg:h-full rounded-2xl overflow-hidden border border-stone-200/80 shadow-md hover:shadow-2xl hover:border-amber-400/60 bg-stone-950 transition-all duration-500 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 touch-manipulation active:scale-[0.98] cursor-pointer block"
+                    aria-label={`${t(video.titleKey)} - ${t('gallery2.videos.play')}`}
+                  >
+                    <Image
+                      src={video.poster}
+                      alt={t(video.titleKey)}
+                      fill
+                      className="object-cover transition-transform duration-700 group-hover:scale-105"
+                      sizes="(max-width: 640px) 60vw, (max-width: 1024px) 33vw, 17vw"
+                      unoptimized
+                    />
+                    <div className="absolute inset-0 bg-stone-950/15 group-hover:bg-stone-950/25 transition-colors duration-300" />
+
+                    {/* Center Play Trigger */}
+                    <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
+                      <span className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-stone-950/60 backdrop-blur-md border border-white/30 text-white flex items-center justify-center shadow-xl group-hover:bg-amber-500 group-hover:text-stone-950 group-hover:border-amber-400 group-hover:scale-110 transition-all duration-300">
+                        <svg className="w-5 h-5 translate-x-0.5 fill-current" viewBox="0 0 24 24">
+                          <path d="M8 5.14v14l11-7-11-7z" />
+                        </svg>
+                      </span>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Photo Gallery Subheader */}
+        <div className="flex items-center gap-2.5 mb-6">
+          <span className="w-2 h-2 rounded-full bg-stone-400 shrink-0" />
+          <h3 className="font-mono text-xs sm:text-sm tracking-[0.22em] text-stone-600 font-bold uppercase">
+            {t('gallery2.photos.label')}
+          </h3>
         </div>
 
         {/* 48 Responsive Cards Grid */}
@@ -449,6 +617,150 @@ export default function ProjectGallery() {
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Video Lightbox Modal */}
+      {activeVideo && activeVideoIndex !== null && (
+        <div
+          className="fixed inset-0 z-50 bg-stone-950/95 backdrop-blur-xl flex flex-col justify-between p-4 sm:p-6 select-none animate-[fadeIn_0.2s_ease-out]"
+          onClick={handleClose}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t(activeVideo.titleKey)}
+        >
+          {/* Top Bar */}
+          <div
+            className="flex items-center justify-between w-full max-w-6xl mx-auto z-10 pt-2 gap-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3">
+              <span className="text-xs px-2.5 py-1 rounded-full bg-white/10 text-stone-300 font-mono shrink-0">
+                {activeVideoIndex + 1} / {GALLERY_VIDEOS.length}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleClose}
+              className="p-2.5 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors focus:outline-none touch-manipulation active:scale-95 shrink-0"
+              aria-label={t('gallery2.close')}
+            >
+              <svg
+                className="w-5 h-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
+              </svg>
+            </button>
+          </div>
+
+          {/* Center: Video Player with Prev/Next Arrows */}
+          <div
+            className="relative flex-1 w-full max-w-5xl mx-auto my-4 flex items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={handlePrevVideo}
+              className="absolute left-1 sm:left-4 z-20 p-3 rounded-full bg-stone-900/75 text-white hover:bg-amber-500 hover:text-stone-950 transition-all focus:outline-none border border-white/10 backdrop-blur-md shadow-xl touch-manipulation active:scale-95"
+              aria-label="Previous video"
+            >
+              <svg
+                className="w-5 h-5 sm:w-6 sm:h-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M15 19l-7-7 7-7"
+                />
+              </svg>
+            </button>
+
+            <div className="relative flex items-center justify-center w-full h-full max-h-[72vh]">
+              <video
+                key={activeVideo.src}
+                src={activeVideo.src}
+                poster={activeVideo.poster}
+                controls
+                autoPlay
+                playsInline
+                preload="metadata"
+                className="max-h-[72vh] max-w-full rounded-2xl shadow-2xl bg-black border border-white/10 outline-none"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={handleNextVideo}
+              className="absolute right-1 sm:right-4 z-20 p-3 rounded-full bg-stone-900/75 text-white hover:bg-amber-500 hover:text-stone-950 transition-all focus:outline-none border border-white/10 backdrop-blur-md shadow-xl touch-manipulation active:scale-95"
+              aria-label="Next video"
+            >
+              <svg
+                className="w-5 h-5 sm:w-6 sm:h-6"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M9 5l7 7-7 7"
+                />
+              </svg>
+            </button>
+          </div>
+
+          {/* Bottom Bar: Video Thumbnails */}
+          <div
+            className="w-full max-w-2xl mx-auto z-10 pb-2 overflow-x-auto py-2 flex items-center justify-center gap-2.5 sm:gap-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {GALLERY_VIDEOS.map((video, vIdx) => {
+              const isCurrent = vIdx === activeVideoIndex
+              return (
+                <button
+                  key={video.id}
+                  type="button"
+                  onClick={() => setActiveVideoIndex(vIdx)}
+                  className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden transition-all focus:outline-none flex-shrink-0 touch-manipulation ${
+                    isCurrent
+                      ? 'ring-2 ring-amber-500 scale-105 opacity-100 shadow-md'
+                      : 'opacity-55 hover:opacity-90 border border-white/15'
+                  }`}
+                  aria-label={t(video.titleKey)}
+                >
+                  <Image
+                    src={video.poster}
+                    alt={t(video.titleKey)}
+                    fill
+                    className="object-cover"
+                    sizes="64px"
+                    unoptimized
+                  />
+                  <span className="absolute inset-0 flex items-center justify-center bg-stone-950/30">
+                    <svg className="w-4 h-4 text-white fill-current drop-shadow" viewBox="0 0 24 24">
+                      <path d="M8 5.14v14l11-7-11-7z" />
+                    </svg>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
         </div>
       )}
     </section>
